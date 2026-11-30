@@ -22,7 +22,9 @@ import {
   resolveShortcutCommand,
   shouldShowThreadJumpHintsForModifiers,
   shortcutLabelForCommand,
+  snoozePresetIdFromCommand,
   terminalNavigationShortcutData,
+  threadSnoozeCommandForPresetId,
   type ShortcutEventLike,
 } from "./keybindings";
 
@@ -543,6 +545,18 @@ describe("cross-command precedence", () => {
 });
 
 describe("resolveChatShortcutCommand", () => {
+  it("runs a snooze shortcut, which names its period in the command", () => {
+    const command = threadSnoozeCommandForPresetId("at:tomorrow:09:00");
+    const primary = compile([{ shortcut: modShortcut("1"), command }]);
+
+    const resolved = resolveChatShortcutCommand(event({ key: "1", ctrlKey: true }), primary, [], {
+      platform: "Linux",
+    });
+    assert.strictEqual(resolved, "thread.snooze.at:tomorrow:09:00");
+    assert.strictEqual(snoozePresetIdFromCommand(resolved ?? ""), "at:tomorrow:09:00");
+    assert.isNull(snoozePresetIdFromCommand("thread.settle"));
+  });
+
   it("runs the active environment's script shortcut instead of the primary environment's", () => {
     const primary = compile([{ shortcut: modShortcut("r"), command: "script.setup.run" }]);
     const active = compile([{ shortcut: modShortcut("t"), command: "script.setup.run" }]);

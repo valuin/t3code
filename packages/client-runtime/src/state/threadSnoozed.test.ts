@@ -13,7 +13,9 @@ import {
   hasUnseenRunFailure,
   pickSnoozePreset,
   INDEFINITE_SNOOZE_UNTIL,
+  resolveSnoozePresetById,
   resolveSnoozePresets,
+  snoozePeriodLabel,
   snoozeWakeLabel,
   threadRaisedHandWhileSnoozed,
   threadWokeAt,
@@ -527,6 +529,45 @@ describe("pickSnoozePreset", () => {
       now: localDate(2026, 8, 31, 0, 1),
     });
     expect(picked?.snoozedUntil).toBe(localDate(2026, 8, 31, 9).toISOString());
+  });
+});
+
+describe("resolveSnoozePresetById", () => {
+  it("resolves any valid period, in the menu or not, and nothing else", () => {
+    // Wednesday 20:00.
+    const now = localDate(2026, 4, 8, 20);
+    const wake = (id: string) => resolveSnoozePresetById(id, now)?.snoozedUntil ?? null;
+    expect(wake("after:45")).toBe(localDate(2026, 4, 8, 20, 45).toISOString());
+    expect(wake("at:friday:07:30")).toBe(localDate(2026, 4, 10, 7, 30).toISOString());
+    expect(wake("indefinite")).toBe(INDEFINITE_SNOOZE_UNTIL);
+    // Passed for today.
+    expect(wake("at:today:18:00")).toBeNull();
+    for (const id of [
+      "after:0",
+      "after:1.5",
+      `after:${30 * 24 * 60 + 1}`,
+      "at:someday:09:00",
+      "at:monday:24:00",
+      "at:monday:09",
+      "custom",
+    ]) {
+      expect(wake(id), id).toBeNull();
+    }
+  });
+
+  it("names a period without reference to today", () => {
+    expect(
+      ["after:90", "after:1440", "at:today:18:00", "at:monday:09:00", "indefinite", "nope"].map(
+        (id) => snoozePeriodLabel(id),
+      ),
+    ).toEqual([
+      "In 90 minutes",
+      "In 1 day",
+      "Today at 18:00",
+      "Monday at 09:00",
+      "Indefinitely",
+      null,
+    ]);
   });
 });
 

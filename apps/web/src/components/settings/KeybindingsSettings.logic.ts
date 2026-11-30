@@ -13,6 +13,8 @@ import {
   parseKeybindingWhenExpression,
   US_SHIFTED_TO_UNSHIFTED_KEYS,
 } from "@t3tools/shared/keybindings";
+import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
+import { snoozePeriodLabel, snoozePresetId } from "@t3tools/client-runtime/state/thread-settled";
 import { msg } from "gt-react";
 
 import { m, type MessageResolver } from "../../i18n/messages";
@@ -21,6 +23,8 @@ import {
   shortcutConflictKey,
   shortcutForContext,
   shortcutKeyFromEvent,
+  snoozePresetIdFromCommand,
+  threadSnoozeCommandForPresetId,
 } from "../../keybindings";
 import { isMacPlatform } from "../../lib/utils";
 import { METRIC_OPTIONS, WINDOW_OPTIONS } from "../usage/usageShortcuts";
@@ -461,8 +465,13 @@ export function buildWhenVariableOptions(): ReadonlyArray<WhenVariableOption> {
 export function buildKeybindingCommandOptions(
   keybindings: ResolvedKeybindingsConfig,
   resolve: MessageResolver = m,
+  snoozePresets: ReadonlyArray<SnoozePresetSetting> = [],
 ): ReadonlyArray<KeybindingCommandOption> {
   const commands = new Set<KeybindingCommand>(STATIC_KEYBINDING_COMMANDS);
+  // Any period can be bound by editing the file; the picker offers the snooze menu's own.
+  for (const presetId of [...snoozePresets.map(snoozePresetId), "indefinite"]) {
+    commands.add(threadSnoozeCommandForPresetId(presetId));
+  }
   for (const binding of keybindings) {
     commands.add(binding.command);
   }
@@ -567,6 +576,11 @@ export function commandLabel(command: KeybindingCommand, resolve: MessageResolve
   const raw = String(command);
   if (raw.startsWith("thread.jump.")) {
     return resolve(msg("Thread: Jump: {n}", { n: raw.slice("thread.jump.".length) }));
+  }
+  const presetId = snoozePresetIdFromCommand(raw);
+  if (presetId !== null) {
+    const period = snoozePeriodLabel(presetId, resolve);
+    if (period) return resolve(msg("Thread: Snooze: {period}", { period }));
   }
   if (raw.startsWith("modelPicker.jump.")) {
     return resolve(msg("Model Picker: Jump: {n}", { n: raw.slice("modelPicker.jump.".length) }));

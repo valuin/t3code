@@ -29,10 +29,12 @@ it.effect("drops resolved rules with commands this build does not know", () =>
       { command: "terminal.toggle", shortcut },
       { command: "someFuture.toggle", shortcut },
       { command: "filePicker.toggle", shortcut },
+      { command: "thread.snooze.at:monday:09:00", shortcut },
+      { command: "thread.snooze.custom", shortcut },
     ]);
     assert.deepEqual(
       parsed.map((rule) => rule.command),
-      ["terminal.toggle", "filePicker.toggle"],
+      ["terminal.toggle", "filePicker.toggle", "thread.snooze.at:monday:09:00"],
     );
   }),
 );

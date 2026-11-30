@@ -12,6 +12,7 @@ import type { MessageResolver } from "../../i18n/messages";
 import { resolveShortcutCommand } from "../../keybindings";
 
 import {
+  buildKeybindingCommandOptions,
   buildKeybindingRows,
   buildWhenVariableOptions,
   commandLabel,
@@ -125,6 +126,18 @@ describe("KeybindingsSettings.logic", () => {
       ),
     );
     expect(unassigned.find((row) => row.key === "f8")?.defaultKey).toBe("mod+n");
+  });
+
+  it("offers and names a snooze command for each snooze menu period", () => {
+    const options = buildKeybindingCommandOptions([], undefined, [
+      { kind: "after", minutes: 60 },
+      { kind: "at", day: "tomorrow", time: "09:00" },
+    ]).filter((command) => command.startsWith("thread.snooze."));
+    expect(options.map((command) => commandLabel(command))).toEqual([
+      "Thread: Snooze: In 1 hour",
+      "Thread: Snooze: Indefinitely",
+      "Thread: Snooze: Tomorrow at 09:00",
+    ]);
   });
 
   it("gives every built-in command a translatable label", () => {

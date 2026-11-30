@@ -2625,6 +2625,7 @@ export default function ChatView(props: ChatViewProps) {
     showBranchMismatchBanner,
     threadStatusLine,
     shortcuts: threadLifecycleShortcuts,
+    snoozeShortcut,
   } = useThreadLifecycle({
     environmentId,
     routeThreadKey,
@@ -3023,6 +3024,8 @@ export default function ChatView(props: ChatViewProps) {
       },
     },
     fallback: (command) => {
+      const snooze = snoozeShortcut(command);
+      if (snooze) return snooze;
       const scriptId = projectScriptIdFromCommand(command);
       if (!scriptId || !activeProject || !canOperateTerminal) return undefined;
       const script = activeProjectScripts.find((entry) => entry.id === scriptId);

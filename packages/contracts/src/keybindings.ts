@@ -129,9 +129,19 @@ export const SCRIPT_RUN_COMMAND_PATTERN = Schema.TemplateLiteral([
   Schema.Literal(".run"),
 ]);
 
+/** Names its period by snooze preset id (`after:60`, `at:tomorrow:09:00`, `indefinite`), not a menu slot. */
+export const THREAD_SNOOZE_COMMAND_PATTERN = Schema.TemplateLiteral([
+  Schema.Literal("thread.snooze."),
+  Schema.NonEmptyString.check(
+    Schema.isMaxLength(MAX_KEYBINDING_VALUE_LENGTH),
+    Schema.isPattern(/^(?:indefinite|after:\d+|at:[a-z]+:\d{2}:\d{2})$/),
+  ),
+]);
+
 export const KeybindingCommand = Schema.Union([
   Schema.Literals(STATIC_KEYBINDING_COMMANDS),
   SCRIPT_RUN_COMMAND_PATTERN,
+  THREAD_SNOOZE_COMMAND_PATTERN,
 ]);
 export type KeybindingCommand = typeof KeybindingCommand.Type;
 

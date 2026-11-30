@@ -3,6 +3,7 @@ import type { TimestampFormat } from "@t3tools/contracts/settings";
 import { msg } from "gt-react";
 import {
   pickSnoozePreset as pickSharedSnoozePreset,
+  resolveSnoozePresetById,
   resolveSnoozePresets as resolveSharedSnoozePresets,
   snoozeWakeLabel,
   type SnoozePreset,
@@ -52,13 +53,38 @@ export function pickSnoozePreset(
   return picked;
 }
 
+/** The period a snooze shortcut names, as of now; warns when it has passed for today. */
+export function resolveSnoozeShortcut(
+  presetId: string,
+  timestampFormat: TimestampFormat,
+  resolve: MessageResolver = m,
+): SnoozePreset | null {
+  const preset = resolveSnoozePresetById(
+    presetId,
+    new Date(),
+    snoozeFormatOptions(timestampFormat),
+    resolve,
+  );
+  if (!preset) {
+    toastManager.add({
+      type: "warning",
+      title: resolve(msg("Could not snooze thread")),
+      description: resolve(msg("That snooze time has passed. Choose another time.")),
+    });
+  }
+  return preset;
+}
+
 function snoozeOptions(timestampFormat: TimestampFormat, environmentId: EnvironmentId) {
-  const locale = getFormattingLocale();
   const presets = appAtomRegistry.get(
     serverEnvironment.settingsValueAtom(environmentId),
   )?.snoozePresets;
+  return { ...(presets ? { presets } : {}), ...snoozeFormatOptions(timestampFormat) };
+}
+
+function snoozeFormatOptions(timestampFormat: TimestampFormat) {
+  const locale = getFormattingLocale();
   return {
-    ...(presets ? { presets } : {}),
     formatTime: (date: Date) => formatShortTimestamp(date.toISOString(), timestampFormat, locale),
     locale,
   };

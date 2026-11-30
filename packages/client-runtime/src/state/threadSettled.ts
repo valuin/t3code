@@ -1,6 +1,8 @@
 // @effect-diagnostics globalDate:off -- UI snooze presets use local calendar boundaries and Intl labels.
 import * as DateTime from "effect/DateTime";
-import { DEFAULT_SNOOZE_PRESETS, type SnoozePresetSetting } from "@t3tools/contracts/settings";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+import { DEFAULT_SNOOZE_PRESETS, SnoozePresetSetting } from "@t3tools/contracts/settings";
 
 import type { EnvironmentThreadShell, PendingSubagentRequest } from "./models.ts";
 import { mFallback, msg } from "gt-i18n";
@@ -319,6 +321,60 @@ export function snoozePresetId(setting: SnoozePresetSetting): string {
     : `at:${setting.day}:${setting.time}`;
 }
 
+const INDEFINITE_SNOOZE_PRESET_ID = "indefinite";
+const decodeSnoozePresetSetting = Schema.decodeUnknownOption(SnoozePresetSetting);
+
+/** Reads a `snoozePresetId` back; null when it names no valid period. */
+function snoozePresetSettingFromId(id: string): SnoozePresetSetting | null {
+  const [kind, ...rest] = id.split(":");
+  const candidate =
+    kind === "after" && rest.length === 1
+      ? { kind, minutes: Number(rest[0]) }
+      : kind === "at" && rest.length === 3
+        ? { kind, day: rest[0], time: `${rest[1]}:${rest[2]}` }
+        : null;
+  return candidate ? Option.getOrNull(decodeSnoozePresetSetting(candidate)) : null;
+}
+
+function indefiniteSnoozePreset(resolve: MFunctionType): SnoozePreset {
+  return {
+    id: INDEFINITE_SNOOZE_PRESET_ID,
+    label: resolve(msg("Indefinitely", { $context: "snooze until woken by hand" })),
+    whenLabel: "",
+    snoozedUntil: INDEFINITE_SNOOZE_UNTIL,
+  };
+}
+
+/**
+ * The period a snooze preset id names, as of now, whether or not it is in the menu. Null for an
+ * unknown id, or a today time that has passed.
+ */
+export function resolveSnoozePresetById(
+  id: string,
+  now: Date,
+  options: Omit<SnoozePresetOptions, "presets"> = {},
+  resolve: MFunctionType = mFallback,
+): SnoozePreset | null {
+  if (id === INDEFINITE_SNOOZE_PRESET_ID) return indefiniteSnoozePreset(resolve);
+  const setting = snoozePresetSettingFromId(id);
+  return setting && resolveSnoozePreset(setting, now, options.formatTime, resolve, options.locale);
+}
+
+/** A snooze period's name that does not depend on today, such as "Tomorrow at 09:00". */
+export function snoozePeriodLabel(id: string, resolve: MFunctionType = mFallback): string | null {
+  if (id === INDEFINITE_SNOOZE_PRESET_ID) return indefiniteSnoozePreset(resolve).label;
+  const setting = snoozePresetSettingFromId(id);
+  if (!setting) return null;
+  if (setting.kind === "after") return snoozeDurationLabel(setting.minutes, resolve);
+  const day =
+    setting.day === "today"
+      ? resolve(msg("Today"))
+      : setting.day === "tomorrow"
+        ? resolve(msg("Tomorrow"))
+        : resolve(WEEKDAY_LABELS[setting.day]);
+  return resolve(msg("{day} at {time}", { day, time: setting.time }));
+}
+
 export function resolveSnoozePreset(
   setting: SnoozePresetSetting,
   now: Date,
@@ -375,12 +431,7 @@ export function resolveSnoozePresets(
         seen.add(wakeMinute(preset));
         return true;
       })
-      .concat({
-        id: "indefinite",
-        label: resolve(msg("Indefinitely", { $context: "snooze until woken by hand" })),
-        whenLabel: "",
-        snoozedUntil: INDEFINITE_SNOOZE_UNTIL,
-      })
+      .concat(indefiniteSnoozePreset(resolve))
   );
 }
 

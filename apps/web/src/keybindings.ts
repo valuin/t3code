@@ -6,6 +6,7 @@ import {
   MODEL_PICKER_JUMP_KEYBINDING_COMMANDS,
   type ResolvedKeybindingsConfig,
   THREAD_JUMP_KEYBINDING_COMMANDS,
+  THREAD_SNOOZE_COMMAND_PATTERN,
   type ModelPickerJumpKeybindingCommand,
   type ThreadJumpKeybindingCommand,
 } from "@t3tools/contracts";
@@ -20,6 +21,7 @@ import {
   type ShortcutKeyboardLayoutMap,
   shortcutKeyFromEvent as sharedShortcutKeyFromEvent,
 } from "@t3tools/shared/keybindings";
+import * as Schema from "effect/Schema";
 import { isElectron } from "./env";
 import { isEditableFocused } from "./lib/editableFocus";
 import { projectScriptIdFromCommand } from "./projectScripts";
@@ -299,6 +301,19 @@ export function threadJumpCommandForIndex(index: number): ThreadJumpKeybindingCo
 export function threadJumpIndexFromCommand(command: string): number | null {
   const index = THREAD_JUMP_KEYBINDING_COMMANDS.indexOf(command as ThreadJumpKeybindingCommand);
   return index === -1 ? null : index;
+}
+
+const isThreadSnoozeCommand = Schema.is(THREAD_SNOOZE_COMMAND_PATTERN);
+const [THREAD_SNOOZE_COMMAND_PREFIX] = THREAD_SNOOZE_COMMAND_PATTERN.parts;
+
+export function threadSnoozeCommandForPresetId(presetId: string): KeybindingCommand {
+  return `${THREAD_SNOOZE_COMMAND_PREFIX.literal}${presetId}`;
+}
+
+export function snoozePresetIdFromCommand(command: string): string | null {
+  return isThreadSnoozeCommand(command)
+    ? command.slice(THREAD_SNOOZE_COMMAND_PREFIX.literal.length)
+    : null;
 }
 
 export function threadTraversalDirectionFromCommand(

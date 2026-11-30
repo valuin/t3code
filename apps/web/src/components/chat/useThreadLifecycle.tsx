@@ -21,6 +21,7 @@ import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
   type EnvironmentId,
+  type KeybindingCommand,
   type ScopedThreadRef,
   type ThreadId,
   ProviderInteractionMode,
@@ -39,7 +40,10 @@ import {
 } from "@t3tools/client-runtime/state/thread-execution";
 import { useAcknowledgeThreadWoke, useThreadActions } from "../../hooks/useThreadActions";
 import { settleAndAdvance } from "../../settleAndAdvance";
-import type { ChatShortcutCommands } from "./useChatShortcuts";
+import type { ChatShortcutCommands, ChatShortcutHandler } from "./useChatShortcuts";
+import { snoozePresetIdFromCommand } from "../../keybindings";
+import { useClientSettings } from "../../hooks/useSettings";
+import { resolveSnoozeShortcut } from "../Sidebar.snooze";
 import { resolveThreadLastVisitedAt } from "../Sidebar.logic";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { type SetStateAction, useRef, useState } from "react";
@@ -195,7 +199,8 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
   const messages = useMessages();
   const navigate = useNavigate();
   const router = useRouter();
-  const { settleThread, pinThread, confirmAndUnpinThread } = useThreadActions();
+  const { settleThread, snoozeThread, pinThread, confirmAndUnpinThread } = useThreadActions();
+  const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
   const canWriteSourceControl = useEnvironmentScope(environmentId, AuthSourceControlWriteScope);
   const canTriageThread = !useEnvironmentScopeDenied(environmentId, AuthOrchestrationOperateScope);
   const switchGitRef = useAtomCommand(vcsEnvironment.switchRef, { reportFailure: false });
@@ -753,8 +758,23 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
       });
     },
   } satisfies ChatShortcutCommands;
+  /** Snooze commands name their period, so they resolve per command rather than as fixed keys. */
+  const snoozeShortcut = (command: KeybindingCommand): ChatShortcutHandler | undefined => {
+    const presetId = snoozePresetIdFromCommand(command);
+    if (presetId === null) return undefined;
+    return () => {
+      if (!threadTriagePermitted(environmentId)) return false;
+      if (!activeThreadShell || !activeThreadRef || !serverConfigLoaded) return;
+      const preset = resolveSnoozeShortcut(presetId, timestampFormat);
+      if (!preset) return;
+      void snoozeThread(activeThreadRef, preset.snoozedUntil).then(
+        toastThreadActionFailure(m(msg("Failed to snooze thread"))),
+      );
+    };
+  };
   return {
     shortcuts,
+    snoozeShortcut,
     acknowledgeActiveThreadWoke,
     activeBranchMismatchKey,
     // A Stop that went unanswered needs the user; one in progress is the thread's work.

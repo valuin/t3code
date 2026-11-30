@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 
 import { useThreadActionMenu } from "../hooks/useThreadActionMenu";
+import { threadSnoozeCommandForPresetId } from "../keybindings";
 import {
   ADDON_ICON_CLASS,
   ITEM_ICON_CLASS,
@@ -60,6 +61,13 @@ const SHORTCUTS: Partial<Record<ThreadActionMenuId, KeybindingCommand>> = {
   "regenerate-title": "thread.regenerateTitle",
 };
 
+function shortcutCommandFor(id: ThreadActionMenuId): KeybindingCommand | undefined {
+  if (id.startsWith("snooze:") && id !== "snooze:custom") {
+    return threadSnoozeCommandForPresetId(id.slice("snooze:".length));
+  }
+  return SHORTCUTS[id];
+}
+
 /** The open thread's menu actions (settle, pin, snooze, archive...) as palette rows. */
 export function useCommandPaletteThreadActions(input: {
   readonly threadRef: ScopedThreadRef | null;
@@ -95,7 +103,7 @@ export function useCommandPaletteThreadActions(input: {
         groups: [{ value: shared.value, label: item.label, items: children }],
       };
     }
-    const shortcutCommand = SHORTCUTS[item.id];
+    const shortcutCommand = shortcutCommandFor(item.id);
     return {
       ...shared,
       kind: "action",
